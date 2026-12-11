@@ -24,6 +24,7 @@
 @foreach (var o in Model.Items) { var id = t.GetProperty("Id")!.GetValue(o); <tr>
 @foreach (var p in props) { var v = p.GetValue(o);
   <td>@if (p.Name == "Status" && v is string s) {<span class="badge text-bg-@(cl.GetValueOrDefault(s, "light"))">@vi.GetValueOrDefault(s, s)</span>}
+  else if (p.Name == "StaffGroup" && v is string sg) {<span class="badge text-bg-@(sg == "Lecturer" ? "primary" : "secondary")">@(sg == "Lecturer" ? "Giảng viên" : "NV hỗ trợ")</span>}
   else if (p.Name == "IsActive") {<span class="badge text-bg-@((v as bool?) == true ? "success" : "secondary")">@((v as bool?) == true ? "Đang làm" : "Đã ngừng")</span>}
   else if (v is DateTime d) {@d.ToString("dd/MM/yyyy")}
   else if (v is decimal m) {@m.ToString("N0")}
