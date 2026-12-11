@@ -1,0 +1,132 @@
+@model List<LeaveBalanceVm>
+@{
+    ViewData["Title"] = "Quản lý hạn mức phép năm";
+    int year = ViewBag.Year;
+    var departments = ViewBag.Departments as List<Department> ?? new();
+    var histories = ViewBag.Histories as List<LeaveBalanceHistoryVm> ?? new();
+    var policies = ViewBag.Policies as List<LeavePolicyConfigVm> ?? new();
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-0">Quản lý hạn mức phép năm @year</h3>
+        <div class="text-muted small">Theo dõi phép được hưởng, thâm niên (Bộ luật Lao động 2019), đã sử dụng, chờ duyệt, còn lại &amp; điều chỉnh</div>
+    </div>
+    <form method="post" asp-action="InitializeBalances" onsubmit="return confirm('Khởi tạo/đồng bộ thâm niên phép năm @year cho toàn bộ nhân viên?')">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="year" value="@year" />
+        <button class="btn btn-success"><i class="bi bi-arrow-clockwise"></i> Đồng bộ phép năm @year</button>
+    </form>
+</div>
+
+<div class="row g-2 mb-3">
+    @foreach (var p in policies)
+    {
+        <div class="col-md-6">
+            <div class="card card-body py-2 small bg-white">
+                <strong>Chính sách nhóm @(p.StaffGroup == "Lecturer" ? "Giảng viên" : "Nhân viên hỗ trợ"):</strong>
+                @p.BaseAnnualDays.ToString("0.##") ngày/năm · +@p.SeniorityBonusDays.ToString("0.##") ngày mỗi @p.SeniorityStepYears năm thâm niên ·
+                @(p.ProrateNewHires ? "Tính tỷ lệ nhân viên mới" : "Không tính tỷ lệ")
+            </div>
+        </div>
+    }
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-auto"><input type="number" name="year" value="@year" min="2000" max="2100" class="form-control form-control-sm" /></div>
+    <div class="col-md-3"><input name="searchTerm" value="@ViewBag.SearchTerm" class="form-control form-control-sm" placeholder="Tìm tên nhân viên..." /></div>
+    <div class="col-md-3">
+        <select name="departmentId" class="form-select form-select-sm">
+            <option value="">— Tất cả phòng ban —</option>
+            @foreach (var d in departments) { <option value="@d.Id" selected="@(ViewBag.DepartmentId != null && (int)ViewBag.DepartmentId == d.Id)">@d.Name</option> }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select name="staffGroup" class="form-select form-select-sm">
+            <option value="">— Tất cả nhóm —</option>
+            <option value="Lecturer" selected="@(ViewBag.StaffGroup == "Lecturer")">Giảng viên</option>
+            <option value="SupportStaff" selected="@(ViewBag.StaffGroup == "SupportStaff")">NV hỗ trợ</option>
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-sm btn-primary">Lọc</button></div>
+</form>
+
+<div class="card shadow-sm mb-4">
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered mb-0 table-sm">
+            <thead class="table-primary">
+                <tr>
+                    <th>Nhân viên</th><th>Nhóm</th><th>Ngày vào</th><th>Chuẩn</th><th>Thâm niên</th><th>Điều chỉnh</th><th>Tổng</th><th>Đã dùng</th><th>Chờ duyệt</th><th>Còn lại</th><th>Không lương</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var b in Model)
+            {
+                <tr>
+                    <td>@b.EmployeeName <div class="small text-muted">@b.DepartmentName</div></td>
+                    <td>@(b.StaffGroup == "Lecturer" ? "Giảng viên" : "NV hỗ trợ")</td>
+                    <td>@b.HireDate.ToString("dd/MM/yyyy")</td>
+                    <td>@b.BaseEntitledDays.ToString("0.##")</td>
+                    <td>@b.SeniorityDays.ToString("0.##")</td>
+                    <td>@b.AdjustedDays.ToString("0.##")</td>
+                    <td><strong>@b.TotalEntitledDays.ToString("0.##")</strong></td>
+                    <td class="text-primary">@b.UsedDays.ToString("0.##")</td>
+                    <td class="text-warning">@b.PendingAnnualDays.ToString("0.##")</td>
+                    <td class="text-success fw-bold">@b.RemainingDays.ToString("0.##")</td>
+                    <td>@b.UnpaidUsedDays.ToString("0.##")</td>
+                    <td>
+                        <button type="button" class="btn btn-xs btn-outline-warning py-0 px-2" onclick="openAdjust(@b.EmployeeId, '@b.EmployeeName')">Điều chỉnh</button>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header fw-bold">Lịch sử điều chỉnh / trừ phép gần đây (@year)</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+            <thead><tr><th>Thời gian</th><th>Nhân viên</th><th>Loại</th><th>Biến động</th><th>Trước → Sau</th><th>Lý do</th><th>Người thực hiện</th></tr></thead>
+            <tbody>
+            @foreach (var h in histories.Take(30))
+            {
+                <tr>
+                    <td class="small">@h.CreatedAtUtc.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@h.EmployeeName</td>
+                    <td><span class="badge bg-secondary">@h.ChangeType</span></td>
+                    <td class="@(h.DaysDelta >= 0 ? "text-success" : "text-danger") fw-bold">@(h.DaysDelta >= 0 ? "+" : "")@h.DaysDelta.ToString("0.##")</td>
+                    <td>@h.BalanceBefore.ToString("0.##") → @h.BalanceAfter.ToString("0.##")</td>
+                    <td class="small">@h.Reason</td>
+                    <td class="small">@h.ChangedByUsername</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="adjustModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <form asp-action="AdjustBalance" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="employeeId" id="adjEmpId" />
+            <input type="hidden" name="year" value="@year" />
+            <div class="modal-header"><h5 class="modal-title">Điều chỉnh phép: <span id="adjEmpName"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-3"><label class="form-label">Số ngày cộng / trừ (VD: +2 hoặc -1)</label><input type="number" step="0.5" name="daysDelta" class="form-control" required /></div>
+                <div class="mb-3"><label class="form-label">Lý do điều chỉnh <span class="text-danger">*</span></label><textarea name="reason" class="form-control" rows="2" required></textarea></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-primary">Lưu điều chỉnh</button></div>
+        </form>
+    </div></div>
+</div>
+
+<script>
+function openAdjust(empId, name) {
+    document.getElementById('adjEmpId').value = empId;
+    document.getElementById('adjEmpName').textContent = name;
+    new bootstrap.Modal(document.getElementById('adjustModal')).show();
+}
+</script>

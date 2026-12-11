@@ -1,0 +1,88 @@
+@{
+    ViewData["Title"] = "Tạo đơn xin nghỉ phép";
+    var leaveTypes = ViewBag.LeaveTypes as List<LeaveTypeConfigVm> ?? new();
+    var bal = ViewBag.MyBalance as LeaveBalanceVm;
+}
+
+<h3 class="mb-3">Tạo đơn xin nghỉ phép</h3>
+@if (ViewBag.Error != null) { <div class="alert alert-danger">@ViewBag.Error</div> }
+
+@if (bal != null)
+{
+    <div class="alert alert-info">
+        Số phép năm @bal.Year còn lại: <strong>@bal.RemainingDays.ToString("0.##") ngày</strong>
+        (Đang chờ duyệt: @bal.PendingAnnualDays.ToString("0.##") ngày).
+    </div>
+}
+
+<form method="post" asp-action="Create" enctype="multipart/form-data" class="card card-body shadow-sm" style="max-width:780px">
+    @Html.AntiForgeryToken()
+    <div class="row g-3">
+        <div class="col-12">
+            <label class="form-label">Loại nghỉ phép <span class="text-danger">*</span></label>
+            <select name="leaveTypeId" id="leaveTypeSelect" class="form-select" required>
+                @foreach (var t in leaveTypes)
+                {
+                    <option value="@t.Id" data-evidence="@t.RequiresEvidence.ToString().ToLower()">
+                        @t.Name @(t.DeductsAnnualQuota ? "(Trừ phép năm)" : t.IsPaid ? "(Hưởng lương, không trừ phép năm)" : "(Không lương)")
+                    </option>
+                }
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Từ ngày <span class="text-danger">*</span></label>
+            <input type="date" name="startDate" id="startDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" required />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Đến ngày <span class="text-danger">*</span></label>
+            <input type="date" name="endDate" id="endDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" required />
+        </div>
+        <div class="col-12">
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="previewLeaveDays()">
+                <i class="bi bi-calculator"></i> Xem trước số ngày nghỉ được tính
+            </button>
+            <div id="previewBox" class="mt-2"></div>
+        </div>
+        <div class="col-12">
+            <label class="form-label">Lý do xin nghỉ <span class="text-danger">*</span></label>
+            <textarea name="reason" class="form-control" rows="3" maxlength="500" required></textarea>
+        </div>
+        <div class="col-12">
+            <label class="form-label">File minh chứng (PDF hoặc ảnh, tối đa 5MB) <span id="evidenceReqBadge" class="badge bg-warning text-dark" style="display:none">Bắt buộc với loại nghỉ này</span></label>
+            <input type="file" name="evidenceFile" accept=".pdf,image/*" class="form-control" />
+        </div>
+    </div>
+    <div class="mt-4 d-flex gap-2">
+        <button class="btn btn-primary"><i class="bi bi-send"></i> Gửi đơn nghỉ phép</button>
+        <a href="/LeaveRequests" class="btn btn-secondary">Quay lại</a>
+    </div>
+</form>
+
+<script>
+const sel = document.getElementById('leaveTypeSelect');
+function syncEvidenceBadge() {
+    const opt = sel.options[sel.selectedIndex];
+    document.getElementById('evidenceReqBadge').style.display = opt?.dataset.evidence === 'true' ? 'inline-block' : 'none';
+}
+sel.addEventListener('change', syncEvidenceBadge);
+syncEvidenceBadge();
+
+async function previewLeaveDays() {
+    const s = document.getElementById('startDate').value;
+    const e = document.getElementById('endDate').value;
+    const box = document.getElementById('previewBox');
+    if (!s || !e) return;
+    box.innerHTML = '<div class="text-muted small">Đang tính theo lịch thực tế...</div>';
+    try {
+        const res = await fetch(`/LeaveRequests/PreviewDays?startDate=${s}&endDate=${e}`);
+        const data = await res.json();
+        if (!res.ok) { box.innerHTML = `<div class="alert alert-danger py-2">${data.message || 'Lỗi tính phép'}</div>`; return; }
+        let rows = data.breakdown.map(b =>
+            `<li class="list-group-item py-1 d-flex justify-content-between"><span>${b.date.substring(0,10)} — ${b.note}</span><span class="badge bg-${b.counted ? 'primary' : 'secondary'}">${b.counted ? '1 ngày' : '0 ngày'}</span></li>`
+        ).join('');
+        box.innerHTML = `<div class="alert alert-light border"><strong>Tổng số ngày nghỉ được tính: ${data.calculatedDays} ngày</strong><ul class="list-group mt-2 small">${rows}</ul></div>`;
+    } catch {
+        box.innerHTML = '<div class="alert alert-danger py-2">Không thể tải dữ liệu tính phép.</div>';
+    }
+}
+</script>
