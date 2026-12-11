@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -57,9 +57,20 @@ builder.Services.AddScoped<IContractService, ContractService>();
 builder.Services.AddScoped<ILeaveRequestRepository, LeaveRequestRepository>();
 builder.Services.AddScoped<IAttendanceRepository, AttendanceRepository>();
 builder.Services.AddScoped<IWorkShiftRepository, WorkShiftRepository>();
+builder.Services.AddScoped<ISchoolCalendarRepository, SchoolCalendarRepository>();
+builder.Services.AddScoped<ITeachingScheduleRepository, TeachingScheduleRepository>();
+builder.Services.AddScoped<IMakeupScheduleRepository, MakeupScheduleRepository>();
+builder.Services.AddScoped<INetworkConfigRepository, NetworkConfigRepository>();
+
+builder.Services.AddScoped<ILeaveQuotaService, LeaveQuotaService>();
 builder.Services.AddScoped<ILeaveRequestService, LeaveRequestService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 builder.Services.AddScoped<IWorkShiftService, WorkShiftService>();
+builder.Services.AddScoped<ISchoolCalendarService, SchoolCalendarService>();
+builder.Services.AddScoped<ITeachingScheduleService, TeachingScheduleService>();
+builder.Services.AddScoped<IMakeupScheduleService, MakeupScheduleService>();
+builder.Services.AddScoped<INetworkVerificationService, NetworkVerificationService>();
+builder.Services.AddScoped<IReportService, ReportService>();
 // Xác định người dùng đang đăng nhập và quyền sở hữu
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CurrentUserService>();
@@ -71,6 +82,11 @@ builder.Services.AddOptions<JwtSettings>()
 
 builder.Services.AddOptions<FileSettings>()
     .Bind(builder.Configuration.GetSection(FileSettings.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddOptions<NetworkVerificationSettings>()
+    .Bind(builder.Configuration.GetSection(NetworkVerificationSettings.SectionName))
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
