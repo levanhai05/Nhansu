@@ -1,0 +1,318 @@
+﻿@model List<NhansuFE.Models.SchoolNetworkConfigVm>
+
+@{
+    ViewData["Title"] = "Cấu hình Wi-Fi trường";
+    var status = ViewBag.Status as NhansuFE.Models.NetworkStatusVm;
+    var configs = Model ?? new List<NhansuFE.Models.SchoolNetworkConfigVm>();
+    bool isAdmin = ViewBag.IsAdmin == true;
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-1"><i class="bi bi-wifi"></i> Cấu hình Wi-Fi trường</h3>
+        <div class="text-muted">Quản lý mạng nội bộ và điều kiện xác thực khi chấm công</div>
+    </div>
+    <a href="/Attendances" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Quay lại chấm công
+    </a>
+</div>
+
+@if (status != null)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h5 class="mb-0">Trạng thái xác thực mạng hiện tại</h5>
+                @if (status.IsVerified)
+                {
+                    <span class="badge bg-success fs-6">Đã xác thực</span>
+                }
+                else
+                {
+                    <span class="badge bg-warning text-dark fs-6">Chưa xác thực</span>
+                }
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="text-muted small">Thông báo</div>
+                    <div>@status.Message</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="text-muted small">Địa chỉ IP nhận diện</div>
+                    <div>@(status.ClientIp ?? "Chưa xác định")</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="text-muted small">Mạng khớp</div>
+                    <div>@(status.MatchedNetworkName ?? "Không có")</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="text-muted small">Nguồn xác thực</div>
+                    <div>@(string.IsNullOrWhiteSpace(status.VerificationSource) ? "Chưa xác định" : status.VerificationSource)</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="text-muted small">Chế độ thực thi</div>
+                    <div>@status.EnforcementMode</div>
+                </div>
+            </div>
+
+            @if (status.RequiresProductionInfrastructure)
+            {
+                <div class="alert alert-warning mt-3 mb-0">
+                    <strong>Lưu ý hạ tầng:</strong> @status.InfrastructureNote
+                </div>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-secondary">
+        Chưa lấy được trạng thái xác thực mạng.
+    </div>
+}
+
+@if (isAdmin)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h5 class="mb-3"><i class="bi bi-plus-circle"></i> Thêm cấu hình mạng mới</h5>
+
+            <form asp-controller="NetworkConfigs" asp-action="Create" method="post">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Tên cấu hình mạng *</label>
+                        <input name="name" class="form-control" maxlength="100"
+                               placeholder="Ví dụ: Wi-Fi khu giảng đường" required />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Tên Wi-Fi hiển thị (SSID)</label>
+                        <input name="ssidDisplay" class="form-control" maxlength="100"
+                               placeholder="Ví dụ: CAMPUS_WIFI" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Dải IP / Subnet (CIDR) *</label>
+                        <input name="allowedSubnets" class="form-control" maxlength="500"
+                               placeholder="Ví dụ: 10.10.0.0/16" required />
+                        <div class="form-text">Có thể nhập nhiều dải, phân cách bằng dấu phẩy nếu Backend hỗ trợ.</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Phương thức xác thực *</label>
+                        <select name="verificationMethod" class="form-select" required>
+                            <option value="GatewayToken">Gateway Token</option>
+                            <option value="RadiusSession">RADIUS Session</option>
+                            <option value="TrustedSubnet">Trusted Subnet</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Khóa xác thực mạng</label>
+                        <input name="networkSecret" type="password" class="form-control"
+                               maxlength="200" autocomplete="new-password"
+                               placeholder="Nhập khóa nếu phương thức yêu cầu" />
+                        <div class="form-text">Khóa được xử lý ở Backend, không hiển thị lại trên trang.</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Trạng thái</label>
+                        <select name="isActive" class="form-select">
+                            <option value="true" selected>Đang hoạt động</option>
+                            <option value="false">Tạm ngừng</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label">Mô tả</label>
+                        <textarea name="description" class="form-control" rows="2"
+                                  maxlength="300" placeholder="Thông tin vị trí hoặc ghi chú mạng"></textarea>
+                    </div>
+
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-plus-lg"></i> Thêm cấu hình
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h5 class="mb-1">Danh sách mạng đã cấu hình</h5>
+                <div class="text-muted small">Tổng số: @configs.Count cấu hình</div>
+            </div>
+        </div>
+
+        @if (configs.Count == 0)
+        {
+            <div class="text-center text-muted py-5">
+                <i class="bi bi-wifi-off fs-1"></i>
+                <p class="mt-2 mb-0">Chưa có cấu hình mạng nào.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tên mạng</th>
+                            <th>SSID</th>
+                            <th>Dải IP / Subnet</th>
+                            <th>Xác thực</th>
+                            <th>Khóa bí mật</th>
+                            <th>Trạng thái</th>
+                            @if (isAdmin)
+                            {
+                                <th>Thao tác</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var item in configs.OrderByDescending(x => x.IsActive).ThenBy(x => x.Name))
+                    {
+                        <tr>
+                            <td>
+                                <strong>@item.Name</strong>
+                                @if (!string.IsNullOrWhiteSpace(item.Description))
+                                {
+                                    <div class="text-muted small">@item.Description</div>
+                                }
+                            </td>
+                            <td>@(item.SsidDisplay ?? "—")</td>
+                            <td><code>@item.AllowedSubnets</code></td>
+                            <td>
+                                @switch (item.VerificationMethod)
+                                {
+                                    case "GatewayToken":
+                                        <span>Gateway Token</span>
+                                        break;
+                                    case "RadiusSession":
+                                        <span>RADIUS Session</span>
+                                        break;
+                                    case "TrustedSubnet":
+                                        <span>Trusted Subnet</span>
+                                        break;
+                                    default:
+                                        <span>@item.VerificationMethod</span>
+                                        break;
+                                }
+                            </td>
+                            <td>
+                                @if (item.HasSecretConfigured)
+                                {
+                                    <span class="badge bg-success">Đã cấu hình</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Chưa cấu hình</span>
+                                }
+                            </td>
+                            <td>
+                                @if (item.IsActive)
+                                {
+                                    <span class="badge bg-success">Đang hoạt động</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Đã tạm ngừng</span>
+                                }
+                            </td>
+
+                            @if (isAdmin)
+                            {
+                                <td class="text-nowrap">
+                                    <details class="mb-2">
+                                        <summary class="btn btn-sm btn-outline-primary">Sửa</summary>
+                                        <div class="border rounded p-3 mt-2" style="min-width:280px">
+                                            <form asp-controller="NetworkConfigs" asp-action="Edit" method="post">
+                                                <input type="hidden" name="id" value="@item.Id" />
+
+                                                <div class="mb-2">
+                                                    <label class="form-label">Tên mạng</label>
+                                                    <input name="name" class="form-control" value="@item.Name"
+                                                           maxlength="100" required />
+                                                </div>
+
+                                                <div class="mb-2">
+                                                    <label class="form-label">SSID</label>
+                                                    <input name="ssidDisplay" class="form-control"
+                                                           value="@item.SsidDisplay" maxlength="100" />
+                                                </div>
+
+                                                <div class="mb-2">
+                                                    <label class="form-label">Dải IP / Subnet</label>
+                                                    <input name="allowedSubnets" class="form-control"
+                                                           value="@item.AllowedSubnets" maxlength="500" required />
+                                                </div>
+
+                                                <div class="mb-2">
+                                                    <label class="form-label">Phương thức xác thực</label>
+                                                    <select name="verificationMethod" class="form-select">
+                                                        <option value="GatewayToken" selected="@(item.VerificationMethod == "GatewayToken" ? "selected" : null)">Gateway Token</option>
+                                                        <option value="RadiusSession" selected="@(item.VerificationMethod == "RadiusSession" ? "selected" : null)">RADIUS Session</option>
+                                                        <option value="TrustedSubnet" selected="@(item.VerificationMethod == "TrustedSubnet" ? "selected" : null)">Trusted Subnet</option>
+                                                    </select>
+                                                </div>
+
+                                                <div class="mb-2">
+                                                    <label class="form-label">Khóa xác thực mới</label>
+                                                    <input name="networkSecret" type="password" class="form-control"
+                                                           maxlength="200" autocomplete="new-password"
+                                                           placeholder="Để trống nếu không muốn đổi khóa" />
+                                                </div>
+
+                                                <div class="mb-2">
+                                                    <label class="form-label">Mô tả</label>
+                                                    <textarea name="description" class="form-control"
+                                                              rows="2" maxlength="300">@item.Description</textarea>
+                                                </div>
+
+                                                <div class="mb-2">
+                                                    <label class="form-label">Trạng thái</label>
+                                                    <select name="isActive" class="form-select">
+                                                        <option value="true" selected="@(item.IsActive ? "selected" : null)">Đang hoạt động</option>
+                                                        <option value="false" selected="@(!item.IsActive ? "selected" : null)">Tạm ngừng</option>
+                                                    </select>
+                                                </div>
+
+                                                <button type="submit" class="btn btn-primary btn-sm">
+                                                    Lưu thay đổi
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </details>
+
+                                    <form asp-controller="NetworkConfigs" asp-action="ToggleActive"
+                                          method="post" class="d-inline">
+                                        <input type="hidden" name="id" value="@item.Id" />
+                                        <input type="hidden" name="isActive" value="@(!item.IsActive).ToString().ToLower()" />
+                                        <button type="submit"
+                                                class="btn btn-sm @(item.IsActive ? "btn-outline-danger" : "btn-outline-success")"
+                                                onclick="return confirm('Bạn có chắc muốn @(item.IsActive ? "tạm ngừng" : "kích hoạt lại") mạng này?')">
+                                            @(item.IsActive ? "Tạm ngừng" : "Kích hoạt")
+                                        </button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="alert alert-info mt-4">
+    <strong>Lưu ý:</strong> SSID chỉ là tên hiển thị của Wi-Fi. Việc xác thực thực tế phụ thuộc vào
+    phương thức Gateway Token, RADIUS Session hoặc dải IP tin cậy và hạ tầng mạng đã triển khai.
+    Không chia sẻ khóa xác thực cho người không có quyền quản trị.
+</div>
