@@ -1,0 +1,42 @@
+@model MakeupScheduleVm
+@{
+    ViewData["Title"] = $"Chi tiết lịch dạy bù #{Model.Id}";
+    var histories = ViewBag.Histories as List<MakeupScheduleHistoryVm> ?? new();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Chi tiết &amp; Lịch sử thay đổi lịch dạy bù #@Model.Id</h3>
+    <a href="/MakeupSchedules" class="btn btn-outline-secondary">Quay lại</a>
+</div>
+
+<div class="card card-body shadow-sm mb-4">
+    <dl class="row mb-0">
+        <dt class="col-sm-3">Giảng viên</dt><dd class="col-sm-9">@Model.LecturerName</dd>
+        <dt class="col-sm-3">Môn / Lớp</dt><dd class="col-sm-9">@Model.SubjectName · @Model.ClassName</dd>
+        <dt class="col-sm-3">Lịch gốc</dt><dd class="col-sm-9">#@Model.OriginalScheduleId · @Model.OriginalDate.ToString("dd/MM/yyyy") (Tiết @Model.OriginalStartPeriod-@Model.OriginalEndPeriod, Phòng @Model.OriginalRoomName)</dd>
+        <dt class="col-sm-3">Lịch dạy bù</dt><dd class="col-sm-9">@Model.MakeupDate.ToString("dd/MM/yyyy") (Tiết @Model.StartPeriod-@Model.EndPeriod, Phòng @Model.RoomName)</dd>
+        <dt class="col-sm-3">Lý do</dt><dd class="col-sm-9">@Model.Reason</dd>
+        <dt class="col-sm-3">Trạng thái</dt><dd class="col-sm-9">@Model.Status @(string.IsNullOrEmpty(Model.RejectionReason) ? "" : $"— Lý do từ chối: {Model.RejectionReason}")</dd>
+    </dl>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header fw-bold">Lịch sử thay đổi</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+            <thead><tr><th>Thời gian (UTC)</th><th>Hành động</th><th>Trạng thái cũ → mới</th><th>Người thực hiện</th><th>Chi tiết</th></tr></thead>
+            <tbody>
+            @foreach (var h in histories)
+            {
+                <tr>
+                    <td>@h.ChangedAtUtc.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                    <td><span class="badge bg-info text-dark">@h.Action</span></td>
+                    <td>@(h.OldStatus ?? "—") → @(h.NewStatus ?? "—")</td>
+                    <td>@h.ChangedByUsername</td>
+                    <td>@h.Detail</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,43 @@
+@model MakeupScheduleFormVm
+@{
+    ViewData["Title"] = "Chỉnh sửa lịch dạy bù";
+    var periods = ViewBag.Periods as List<ClassPeriodVm> ?? new();
+}
+
+<h3 class="mb-3">Chỉnh sửa lịch dạy bù #@Model.Id</h3>
+@if (ViewBag.Error != null) { <div class="alert alert-danger">@ViewBag.Error</div> }
+
+<form method="post" asp-action="Edit" asp-route-id="@Model.Id" class="card card-body shadow-sm" style="max-width:720px">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="OriginalScheduleId" />
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label">Ngày dạy bù <span class="text-danger">*</span></label>
+            <input asp-for="MakeupDate" type="date" class="form-control" required />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Tiết bắt đầu <span class="text-danger">*</span></label>
+            <select asp-for="StartPeriod" class="form-select" required>
+                @foreach (var p in periods) { <option value="@p.PeriodNumber">@p.Label (@p.StartTime.ToString(@"hh\:mm"))</option> }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Tiết kết thúc <span class="text-danger">*</span></label>
+            <select asp-for="EndPeriod" class="form-select" required>
+                @foreach (var p in periods) { <option value="@p.PeriodNumber">@p.Label (@p.EndTime.ToString(@"hh\:mm"))</option> }
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Phòng học <span class="text-danger">*</span></label>
+            <input asp-for="RoomName" class="form-control" maxlength="50" required />
+        </div>
+        <div class="col-12">
+            <label class="form-label">Lý do dạy bù <span class="text-danger">*</span></label>
+            <textarea asp-for="Reason" class="form-control" rows="2" maxlength="500" required></textarea>
+        </div>
+    </div>
+    <div class="mt-4 d-flex gap-2">
+        <button class="btn btn-primary"><i class="bi bi-save"></i> Lưu thay đổi</button>
+        <a href="/MakeupSchedules" class="btn btn-secondary">Quay lại</a>
+    </div>
+</form>
