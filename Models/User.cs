@@ -12,6 +12,9 @@ namespace QLNhanSu.Models
 
         public Employee? Employee { get; set; }
 
+        public int? AvatarFileId { get; set; }
+        public StoredFile? AvatarFile { get; set; }
+
         [Required]
         [MaxLength(50)]
         public string Username { get; set; } = string.Empty;
