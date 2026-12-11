@@ -1,0 +1,78 @@
+@model TeachingScheduleFormVm
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Thêm lịch giảng dạy" : "Chỉnh sửa lịch giảng dạy";
+    var lecturers = ViewBag.Lecturers as List<Employee> ?? new();
+    var periods = ViewBag.Periods as List<ClassPeriodVm> ?? new();
+}
+
+<h3 class="mb-3">@ViewData["Title"]</h3>
+@if (ViewBag.Error != null)
+{
+    <div class="alert alert-danger">@ViewBag.Error</div>
+}
+
+<form method="post" asp-action="Save" class="card card-body shadow-sm" style="max-width:760px">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label">Giảng viên <span class="text-danger">*</span></label>
+            <select asp-for="LecturerId" class="form-select" required>
+                <option value="">— Chọn giảng viên —</option>
+                @foreach (var l in lecturers)
+                {
+                    <option value="@l.Id">@l.FullName (#@l.Id - @l.DepartmentName)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Ngày giảng dạy <span class="text-danger">*</span></label>
+            <input asp-for="TeachingDate" type="date" class="form-control" required />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Môn học <span class="text-danger">*</span></label>
+            <input asp-for="SubjectName" class="form-control" maxlength="150" required />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Lớp học <span class="text-danger">*</span></label>
+            <input asp-for="ClassName" class="form-control" maxlength="100" required />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Tiết bắt đầu <span class="text-danger">*</span></label>
+            <select asp-for="StartPeriod" class="form-select" required>
+                @foreach (var p in periods)
+                {
+                    <option value="@p.PeriodNumber">@p.Label (@p.StartTime.ToString(@"hh\:mm"))</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Tiết kết thúc <span class="text-danger">*</span></label>
+            <select asp-for="EndPeriod" class="form-select" required>
+                @foreach (var p in periods)
+                {
+                    <option value="@p.PeriodNumber">@p.Label (@p.EndTime.ToString(@"hh\:mm"))</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Phòng học <span class="text-danger">*</span></label>
+            <input asp-for="RoomName" class="form-control" maxlength="50" placeholder="VD: B201" required />
+        </div>
+        <div class="col-12">
+            <label class="form-label">Ghi chú</label>
+            <textarea asp-for="Note" class="form-control" rows="2" maxlength="500"></textarea>
+        </div>
+        @if (Model.Id == 0)
+        {
+            <div class="col-12 form-check ms-2">
+                <input asp-for="AutoApprove" class="form-check-input" type="checkbox" />
+                <label class="form-check-label" asp-for="AutoApprove">Duyệt ngay lịch dạy sau khi phân công</label>
+            </div>
+        }
+    </div>
+    <div class="mt-4 d-flex gap-2">
+        <button class="btn btn-primary"><i class="bi bi-save"></i> Lưu lịch dạy</button>
+        <a href="/TeachingSchedules" class="btn btn-secondary">Quay lại</a>
+    </div>
+</form>
