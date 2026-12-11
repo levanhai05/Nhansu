@@ -1,0 +1,196 @@
+@model Paged<LeaveRequestVm>
+@{
+    ViewData["Title"] = "Quản lý đơn nghỉ phép";
+    bool isHr = ViewBag.IsHR == true;
+    int? myEmpId = ViewBag.CurrentEmployeeId as int?;
+    var leaveTypes = ViewBag.LeaveTypes as List<LeaveTypeConfigVm> ?? new();
+    var departments = ViewBag.Departments as List<Department> ?? new();
+    var bal = ViewBag.MyBalance as LeaveBalanceVm;
+    int totalPages = Math.Max(1, (int)Math.Ceiling(Model.TotalCount / (double)(Model.PageSize > 0 ? Model.PageSize : 12)));
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-0">Đơn nghỉ phép <span class="badge bg-secondary">@Model.TotalCount</span></h3>
+        <div class="text-muted small">Tính phép chính xác theo lịch Giảng viên (tiết dạy &amp; dạy bù) và Nhân viên hỗ trợ (T2–T7), trừ ngày lễ</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/LeaveRequests/MyBalance" class="btn btn-outline-info"><i class="bi bi-calendar-heart"></i> Phép năm của tôi</a>
+        @if (isHr) { <a href="/LeaveRequests/Balances" class="btn btn-outline-primary"><i class="bi bi-journal-check"></i> Hạn mức phép</a> }
+        <a href="/LeaveRequests/Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Tạo đơn nghỉ phép</a>
+    </div>
+</div>
+
+@if (bal != null)
+{
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-md-3"><div class="card card-body py-2"><small class="text-muted">Phép năm được hưởng (@bal.Year)</small><strong class="fs-5">@bal.TotalEntitledDays.ToString("0.##") ngày</strong></div></div>
+        <div class="col-6 col-md-3"><div class="card card-body py-2"><small class="text-muted">Đã sử dụng</small><strong class="fs-5 text-primary">@bal.UsedDays.ToString("0.##") ngày</strong></div></div>
+        <div class="col-6 col-md-3"><div class="card card-body py-2"><small class="text-muted">Đang chờ duyệt</small><strong class="fs-5 text-warning">@bal.PendingAnnualDays.ToString("0.##") ngày</strong></div></div>
+        <div class="col-6 col-md-3"><div class="card card-body py-2"><small class="text-muted">Còn lại</small><strong class="fs-5 text-success">@bal.RemainingDays.ToString("0.##") ngày</strong></div></div>
+    </div>
+}
+
+<form method="get" class="card card-body mb-3 shadow-sm">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small mb-1">Trạng thái</label>
+            <select name="status" class="form-select form-select-sm">
+                <option value="">— Tất cả —</option>
+                <option value="Pending" selected="@(ViewBag.Status == "Pending")">Chờ duyệt</option>
+                <option value="Approved" selected="@(ViewBag.Status == "Approved")">Đã duyệt</option>
+                <option value="Rejected" selected="@(ViewBag.Status == "Rejected")">Từ chối</option>
+                <option value="Cancelled" selected="@(ViewBag.Status == "Cancelled")">Đã hủy</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small mb-1">Loại nghỉ</label>
+            <select name="leaveTypeId" class="form-select form-select-sm">
+                <option value="">— Tất cả loại nghỉ —</option>
+                @foreach (var lt in leaveTypes)
+                {
+                    <option value="@lt.Id" selected="@(ViewBag.LeaveTypeId != null && (int)ViewBag.LeaveTypeId == lt.Id)">@lt.Name</option>
+                }
+            </select>
+        </div>
+        @if (isHr)
+        {
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Khoa / Phòng ban</label>
+                <select name="departmentId" class="form-select form-select-sm">
+                    <option value="">— Tất cả —</option>
+                    @foreach (var d in departments)
+                    {
+                        <option value="@d.Id" selected="@(ViewBag.DepartmentId != null && (int)ViewBag.DepartmentId == d.Id)">@d.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Nhóm nhân sự</label>
+                <select name="staffGroup" class="form-select form-select-sm">
+                    <option value="">— Tất cả —</option>
+                    <option value="Lecturer" selected="@(ViewBag.StaffGroup == "Lecturer")">Giảng viên</option>
+                    <option value="SupportStaff" selected="@(ViewBag.StaffGroup == "SupportStaff")">Nhân viên hỗ trợ</option>
+                </select>
+            </div>
+        }
+        <div class="col-12 d-flex gap-2">
+            <button class="btn btn-sm btn-primary"><i class="bi bi-search"></i> Lọc</button>
+            <a href="/LeaveRequests" class="btn btn-sm btn-link">Xóa lọc</a>
+        </div>
+    </div>
+</form>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered mb-0">
+            <thead class="table-primary">
+                <tr>
+                    <th>Nhân viên</th>
+                    <th>Loại nghỉ</th>
+                    <th>Thời gian</th>
+                    <th>Số ngày tính</th>
+                    <th>Lý do &amp; Minh chứng</th>
+                    <th>Trạng thái</th>
+                    <th style="width:1%">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (Model.Items.Count == 0)
+            {
+                <tr><td colspan="7" class="text-center text-muted py-4">Không có đơn nghỉ phép nào.</td></tr>
+            }
+            else
+            {
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td>
+                            <strong>@item.EmployeeName</strong>
+                            <div class="small text-muted">@item.DepartmentName · @(item.StaffGroup == "Lecturer" ? "Giảng viên" : "NV hỗ trợ")</div>
+                        </td>
+                        <td class="small">
+                            <strong>@item.LeaveTypeName</strong>
+                            <div>
+                                @if (item.IsPaid == false) { <span class="badge bg-secondary">Không lương</span> }
+                                else if (item.DeductsAnnualQuota == true) { <span class="badge bg-info text-dark">Trừ phép năm</span> }
+                                else { <span class="badge bg-success">Chế độ riêng</span> }
+                            </div>
+                        </td>
+                        <td class="small">@item.StartDate.ToString("dd/MM/yyyy") → @item.EndDate.ToString("dd/MM/yyyy")</td>
+                        <td><strong>@item.CalculatedDays.ToString("0.##") ngày</strong></td>
+                        <td class="small">
+                            @item.Reason
+                            @if (item.EvidenceFileId.HasValue)
+                            {
+                                <div class="mt-1"><a href="/LeaveRequests/DownloadEvidence?fileId=@item.EvidenceFileId" class="btn btn-xs btn-outline-primary py-0 px-1 small"><i class="bi bi-paperclip"></i> @(item.EvidenceFileName ?? "Minh chứng")</a></div>
+                            }
+                            @if (!string.IsNullOrEmpty(item.RejectionReason))
+                            {
+                                <div class="text-danger mt-1"><strong>Từ chối:</strong> @item.RejectionReason</div>
+                            }
+                        </td>
+                        <td>
+                            @if (item.Status == "Approved") { <span class="badge bg-success">Đã duyệt</span> }
+                            else if (item.Status == "Pending") { <span class="badge bg-warning text-dark">Chờ duyệt</span> }
+                            else if (item.Status == "Rejected") { <span class="badge bg-danger">Từ chối</span> }
+                            else { <span class="badge bg-secondary">Đã hủy</span> }
+                            @if (!string.IsNullOrEmpty(item.ReviewedByUsername))
+                            {
+                                <div class="small text-muted">Duyệt: @item.ReviewedByUsername</div>
+                            }
+                        </td>
+                        <td class="text-nowrap">
+                            @if (item.Status == "Pending")
+                            {
+                                @if (isHr && myEmpId != item.EmployeeId)
+                                {
+                                    <form method="post" asp-action="Decide" asp-route-id="@item.Id" class="d-inline" onsubmit="return confirm('Xác nhận DUYỆT đơn nghỉ phép này?')">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="status" value="Approved" />
+                                        <button class="btn btn-sm btn-success">Duyệt</button>
+                                    </form>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="rejectLeave(@item.Id)">Từ chối</button>
+                                }
+                                @if (myEmpId == item.EmployeeId)
+                                {
+                                    <form method="post" asp-action="Cancel" asp-route-id="@item.Id" class="d-inline" onsubmit="return confirm('Xác nhận hủy đơn nghỉ phép?')">
+                                        @Html.AntiForgeryToken()
+                                        <button class="btn btn-sm btn-outline-secondary">Hủy đơn</button>
+                                    </form>
+                                }
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<form id="rejectLeaveForm" method="post" asp-action="Decide" style="display:none">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" id="rejectLeaveId" />
+    <input type="hidden" name="status" value="Rejected" />
+    <input type="hidden" name="rejectionReason" id="rejectLeaveReason" />
+</form>
+
+<script>
+function rejectLeave(id) {
+    const reason = prompt('Nhập lý do từ chối đơn nghỉ phép:');
+    if (!reason || !reason.trim()) return;
+    document.getElementById('rejectLeaveId').value = id;
+    document.getElementById('rejectLeaveReason').value = reason.trim();
+    document.getElementById('rejectLeaveForm').submit();
+}
+</script>
+
+<nav class="mt-3">
+    <ul class="pagination">
+        @for (int i = 1; i <= totalPages; i++)
+        {
+            <li class="page-item @(i == Model.PageNumber ? "active" : "")"><a class="page-link" href="/LeaveRequests?page=@i&status=@ViewBag.Status">@i</a></li>
+        }
+    </ul>
+</nav>

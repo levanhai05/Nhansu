@@ -1,0 +1,195 @@
+@model Paged<TeachingScheduleVm>
+@{
+    ViewData["Title"] = "Quản lý lịch giảng dạy";
+    bool isHr = ViewBag.IsHR == true;
+    bool isAdmin = ViewBag.IsAdmin == true;
+    string viewMode = ViewBag.ViewMode ?? "month";
+    int totalPages = Math.Max(1, (int)Math.Ceiling(Model.TotalCount / (double)(Model.PageSize > 0 ? Model.PageSize : 12)));
+    var lecturers = ViewBag.Lecturers as List<Employee> ?? new();
+
+    string PageUrl(int pg)
+    {
+        var qs = new List<string> { $"page={pg}", $"viewMode={Uri.EscapeDataString(viewMode)}" };
+        if (ViewBag.LecturerId != null) qs.Add($"lecturerId={ViewBag.LecturerId}");
+        if (!string.IsNullOrEmpty(ViewBag.ClassName as string)) qs.Add($"className={Uri.EscapeDataString((string)ViewBag.ClassName)}");
+        if (!string.IsNullOrEmpty(ViewBag.SubjectName as string)) qs.Add($"subjectName={Uri.EscapeDataString((string)ViewBag.SubjectName)}");
+        if (!string.IsNullOrEmpty(ViewBag.Status as string)) qs.Add($"status={Uri.EscapeDataString((string)ViewBag.Status)}");
+        if (!string.IsNullOrEmpty(ViewBag.FromDate as string)) qs.Add($"fromDate={ViewBag.FromDate}");
+        if (!string.IsNullOrEmpty(ViewBag.ToDate as string)) qs.Add($"toDate={ViewBag.ToDate}");
+        return "/TeachingSchedules?" + string.Join("&", qs);
+    }
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-0">Lịch giảng dạy <span class="badge bg-secondary">@Model.TotalCount</span></h3>
+        <div class="text-muted small">Xem lịch theo ngày, tuần, tháng; kiểm tra trùng giảng viên và phòng học</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/MakeupSchedules" class="btn btn-outline-info"><i class="bi bi-arrow-repeat"></i> Lịch dạy bù</a>
+        @if (isHr)
+        {
+            <a href="/TeachingSchedules/Edit" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Thêm lịch dạy</a>
+        }
+    </div>
+</div>
+
+<div class="btn-group mb-3" role="group">
+    <a class="btn @(viewMode == "day" ? "btn-primary" : "btn-outline-primary")" href="/TeachingSchedules?viewMode=day">Hôm nay</a>
+    <a class="btn @(viewMode == "week" ? "btn-primary" : "btn-outline-primary")" href="/TeachingSchedules?viewMode=week">Tuần này</a>
+    <a class="btn @(viewMode == "month" ? "btn-primary" : "btn-outline-primary")" href="/TeachingSchedules?viewMode=month">Tháng này</a>
+    <a class="btn @(viewMode == "all" ? "btn-primary" : "btn-outline-primary")" href="/TeachingSchedules?viewMode=all">Tất cả</a>
+</div>
+
+<form method="get" class="card card-body mb-3 shadow-sm">
+    <input type="hidden" name="viewMode" value="@viewMode" />
+    <div class="row g-2 align-items-end">
+        @if (isHr)
+        {
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Giảng viên</label>
+                <select name="lecturerId" class="form-select form-select-sm">
+                    <option value="">— Tất cả giảng viên —</option>
+                    @foreach (var l in lecturers)
+                    {
+                        <option value="@l.Id" selected="@(ViewBag.LecturerId != null && (int)ViewBag.LecturerId == l.Id)">@l.FullName (#@l.Id)</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Lớp học</label>
+            <input name="className" value="@ViewBag.ClassName" class="form-control form-control-sm" placeholder="VD: IT22A" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Môn học</label>
+            <input name="subjectName" value="@ViewBag.SubjectName" class="form-control form-control-sm" placeholder="Tên môn..." />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Trạng thái</label>
+            <select name="status" class="form-select form-select-sm">
+                <option value="">— Tất cả —</option>
+                <option value="Approved" selected="@(ViewBag.Status == "Approved")">Đã duyệt</option>
+                <option value="Pending" selected="@(ViewBag.Status == "Pending")">Chờ duyệt</option>
+                <option value="Cancelled" selected="@(ViewBag.Status == "Cancelled")">Đã hủy</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small mb-1">Từ ngày - Đến ngày</label>
+            <div class="input-group input-group-sm">
+                <input type="date" name="fromDate" value="@ViewBag.FromDate" class="form-control" />
+                <input type="date" name="toDate" value="@ViewBag.ToDate" class="form-control" />
+            </div>
+        </div>
+        <div class="col-12 d-flex gap-2">
+            <button class="btn btn-sm btn-primary"><i class="bi bi-search"></i> Tìm kiếm</button>
+            <a href="/TeachingSchedules?viewMode=all" class="btn btn-sm btn-link">Xóa lọc</a>
+        </div>
+    </div>
+</form>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered mb-0">
+            <thead class="table-primary">
+                <tr>
+                    <th>Ngày dạy</th>
+                    <th>Tiết / Giờ</th>
+                    <th>Giảng viên</th>
+                    <th>Môn học</th>
+                    <th>Lớp</th>
+                    <th>Phòng</th>
+                    <th>Người phân công</th>
+                    <th>Trạng thái</th>
+                    <th style="width:1%">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (Model.Items.Count == 0)
+            {
+                <tr><td colspan="9" class="text-center text-muted py-4">Không có lịch giảng dạy nào phù hợp.</td></tr>
+            }
+            else
+            {
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td>@item.TeachingDate.ToString("dd/MM/yyyy")</td>
+                        <td>
+                            <strong>Tiết @item.StartPeriod - @item.EndPeriod</strong>
+                            @if (item.StartTime.HasValue && item.EndTime.HasValue)
+                            {
+                                <div class="small text-muted">@item.StartTime.Value.ToString(@"hh\:mm") - @item.EndTime.Value.ToString(@"hh\:mm")</div>
+                            }
+                        </td>
+                        <td>@item.LecturerName <span class="text-muted small">(#@item.LecturerId)</span></td>
+                        <td>@item.SubjectName</td>
+                        <td>@item.ClassName</td>
+                        <td><span class="badge bg-light text-dark border">@item.RoomName</span></td>
+                        <td class="small">@item.AssignedByUsername</td>
+                        <td>
+                            @if (item.Status == "Approved")
+                            {
+                                <span class="badge bg-success">Đã duyệt</span>
+                            }
+                            else if (item.Status == "Pending")
+                            {
+                                <span class="badge bg-warning text-dark">Chờ duyệt</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Đã hủy</span>
+                            }
+                            @if (item.HasApprovedMakeup)
+                            {
+                                <div class="badge bg-info text-dark mt-1">Đã chuyển dạy bù</div>
+                            }
+                        </td>
+                        <td class="text-nowrap">
+                            @if (item.Status == "Approved" && !item.HasApprovedMakeup)
+                            {
+                                <a class="btn btn-sm btn-outline-info" href="/MakeupSchedules/Create?originalScheduleId=@item.Id" title="Đăng ký dạy bù">
+                                    <i class="bi bi-arrow-repeat"></i> Dạy bù
+                                </a>
+                            }
+                            @if (isHr && item.Status != "Cancelled")
+                            {
+                                <a class="btn btn-sm btn-warning" href="/TeachingSchedules/Edit/@item.Id" title="Sửa"><i class="bi bi-pencil"></i></a>
+                                @if (item.Status == "Pending")
+                                {
+                                    <form method="post" asp-action="Approve" asp-route-id="@item.Id" class="d-inline" onsubmit="return confirm('Duyệt lịch giảng dạy này?')">
+                                        @Html.AntiForgeryToken()
+                                        <button class="btn btn-sm btn-success" title="Duyệt"><i class="bi bi-check-lg"></i></button>
+                                    </form>
+                                }
+                                <form method="post" asp-action="Cancel" asp-route-id="@item.Id" class="d-inline" onsubmit="return confirm('Xác nhận hủy lịch giảng dạy này?')">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn btn-sm btn-outline-danger" title="Hủy lịch"><i class="bi bi-x-circle"></i></button>
+                                </form>
+                            }
+                            @if (isAdmin)
+                            {
+                                <form method="post" asp-action="Delete" asp-route-id="@item.Id" class="d-inline" onsubmit="return confirm('Xóa vĩnh viễn lịch giảng dạy này?')">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn btn-sm btn-danger" title="Xóa"><i class="bi bi-trash"></i></button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<nav class="mt-3">
+    <ul class="pagination">
+        <li class="page-item @(Model.PageNumber <= 1 ? "disabled" : "")"><a class="page-link" href="@PageUrl(Model.PageNumber - 1)">«</a></li>
+        @for (int i = 1; i <= totalPages; i++)
+        {
+            <li class="page-item @(i == Model.PageNumber ? "active" : "")"><a class="page-link" href="@PageUrl(i)">@i</a></li>
+        }
+        <li class="page-item @(Model.PageNumber >= totalPages ? "disabled" : "")"><a class="page-link" href="@PageUrl(Model.PageNumber + 1)">»</a></li>
+    </ul>
+</nav>

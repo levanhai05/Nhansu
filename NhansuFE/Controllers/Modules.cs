@@ -24,6 +24,7 @@ public class EmployeesController(ApiClient a) : ResourceController<Employee>(a) 
       new("searchTerm", "Tìm theo tên / email"),
       new("departmentId", "Khoa / phòng ban", dep.Select(x => new Opt(x.Id.ToString(), x.Name)).ToList()),
       new("positionId", "Chức vụ", pos.Select(x => new Opt(x.Id.ToString(), x.Name)).ToList()),
+      new("staffGroup", "Nhóm nhân sự", new() { new("Lecturer", "Giảng viên"), new("SupportStaff", "Nhân viên hỗ trợ") }),
       new("isActive", "Trạng thái", new() { new("true", "Đang làm việc"), new("false", "Đã ngừng") })
     };
   }
@@ -46,19 +47,6 @@ public class ContractsController(ApiClient a) : ResourceController<Contract>(a) 
   protected override Task<List<Filter>> FiltersAsync() => Task.FromResult(new List<Filter> { new("employeeId", "Mã nhân viên (ID)") });
   protected override string ListPath() => int.TryParse(Request.Query["employeeId"], out var i) ? $"{Endpoint}/employee/{i}" : Endpoint;
   protected override Task DoAct(int id, string act) => Api.Put($"{Endpoint}/{id}/terminate");
-}
-
-[Roles("Admin", "HR", "User")]
-public class LeaveRequestsController(ApiClient a) : ResourceController<LeaveRequest>(a) {
-  protected override string Endpoint => "/api/leaverequests"; protected override string Title => "Đơn nghỉ phép";
-  protected override bool Paged => true; protected override bool AllowEdit => false;
-  protected override string[] WriteRoles => new[] { "Admin", "HR", "User" };
-  protected override string[] DeleteRoles => Array.Empty<string>();
-  protected override List<RowAction> Actions => new() {
-    new("Duyệt", "Approved", "btn-success", "Status", "Pending"),
-    new("Từ chối", "Rejected", "btn-outline-danger", "Status", "Pending") };
-  protected override async Task BeforeSave(LeaveRequest m) => m.EmployeeId = (await Api.Get<Employee>("/api/employees/me")).Id;
-  protected override Task DoAct(int id, string act) => Api.Put($"{Endpoint}/{id}/status", new { status = act });
 }
 
 [Roles("Admin", "HR")]

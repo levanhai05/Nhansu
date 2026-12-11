@@ -39,6 +39,7 @@ public class Employee {
   [NoForm] [Display(Name = "Khoa / phòng ban")] public string? DepartmentName { get; set; }
   [Ref("positions")] [NoList] [Display(Name = "Chức vụ")] public int PositionId { get; set; }
   [NoForm] [Display(Name = "Chức vụ")] public string? PositionName { get; set; }
+  [Choices("Lecturer", "SupportStaff")] [Display(Name = "Nhóm nhân sự")] public string StaffGroup { get; set; } = "SupportStaff";
 }
 public class Contract {
   [Display(Name = "ID")] public int Id { get; set; }

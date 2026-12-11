@@ -34,6 +34,9 @@ namespace QLNhanSu.DTOs.Common
         /// <summary>Lọc theo trạng thái làm việc (true = đang làm, false = đã nghỉ).</summary>
         public bool? IsActive { get; set; }
 
+        /// <summary>Lọc theo nhóm nhân sự (Lecturer hoặc SupportStaff).</summary>
+        public string? StaffGroup { get; set; }
+
         /// <summary>Sắp xếp theo: fullname (mặc định), email, hiredate.</summary>
         public string? SortBy { get; set; }
 

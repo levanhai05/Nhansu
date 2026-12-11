@@ -1,9 +1,9 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace QLNhanSu.Models
 {
-    // Entity - Ä‘áº¡i diá»‡n NhÃ¢n viÃªn / Giáº£ng viÃªn
+    // Entity - đại diện Nhân viên / Giảng viên
     public class Employee
     {
         [Key]
@@ -50,9 +50,16 @@ namespace QLNhanSu.Models
         public int PositionId { get; set; }
         public Position? Position { get; set; }
 
+        /// <summary>Phân loại nhóm nhân sự: Lecturer (Giảng viên) hoặc SupportStaff (Nhân viên hỗ trợ).</summary>
+        [Required]
+        [MaxLength(20)]
+        public string StaffGroup { get; set; } = "SupportStaff";
+
         public ICollection<Contract> Contracts { get; set; } = new List<Contract>();
-        public ICollection<LeaveRequest> LeaveRequests { get; set; } = new List<LeaveRequest>();
+        public ICollection<LeaveRequest> LeaveRequests { get; set; } = new List<LeaveRequest>();
         public ICollection<EmployeeShiftAssignment> ShiftAssignments { get; set; } = new List<EmployeeShiftAssignment>();
+        public ICollection<TeachingSchedule> TeachingSchedules { get; set; } = new List<TeachingSchedule>();
+        public ICollection<MakeupSchedule> MakeupSchedules { get; set; } = new List<MakeupSchedule>();
+        public ICollection<LeaveBalance> LeaveBalances { get; set; } = new List<LeaveBalance>();
     }
 }
-

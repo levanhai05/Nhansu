@@ -1,0 +1,56 @@
+@model LeaveBalanceVm
+@{
+    ViewData["Title"] = "Theo dõi phép năm của tôi";
+    int year = ViewBag.Year;
+    var histories = ViewBag.Histories as List<LeaveBalanceHistoryVm> ?? new();
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h3 class="mb-0">Số ngày phép năm @year của tôi</h3>
+    <form method="get" class="d-flex gap-2">
+        <input type="number" name="year" value="@year" min="2000" max="2100" class="form-control form-control-sm" style="width:100px" />
+        <button class="btn btn-sm btn-primary">Xem</button>
+    </form>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-2"><div class="card card-body"><small class="text-muted">Phép chuẩn</small><h4>@Model.BaseEntitledDays.ToString("0.##")</h4></div></div>
+    <div class="col-6 col-md-2"><div class="card card-body"><small class="text-muted">Thâm niên</small><h4>@Model.SeniorityDays.ToString("0.##")</h4></div></div>
+    <div class="col-6 col-md-2"><div class="card card-body"><small class="text-muted">Điều chỉnh</small><h4>@Model.AdjustedDays.ToString("0.##")</h4></div></div>
+    <div class="col-6 col-md-2"><div class="card card-body"><small class="text-muted">Đã dùng</small><h4 class="text-primary">@Model.UsedDays.ToString("0.##")</h4></div></div>
+    <div class="col-6 col-md-2"><div class="card card-body"><small class="text-muted">Chờ duyệt</small><h4 class="text-warning">@Model.PendingAnnualDays.ToString("0.##")</h4></div></div>
+    <div class="col-6 col-md-2"><div class="card card-body"><small class="text-muted">Còn lại</small><h4 class="text-success">@Model.RemainingDays.ToString("0.##")</h4></div></div>
+</div>
+
+<div class="alert alert-light border mb-4">
+    Nghỉ không hưởng lương đã sử dụng trong năm @year: <strong>@Model.UnpaidUsedDays.ToString("0.##") ngày</strong> (được quản lý riêng, không trừ vào phép năm).
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header fw-bold">Lịch sử cộng, trừ và điều chỉnh phép</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+            <thead><tr><th>Thời gian (UTC)</th><th>Loại</th><th>Biến động</th><th>Trước → Sau</th><th>Lý do</th><th>Người thực hiện</th></tr></thead>
+            <tbody>
+            @if (histories.Count == 0)
+            {
+                <tr><td colspan="6" class="text-center text-muted py-3">Chưa có biến động phép.</td></tr>
+            }
+            else
+            {
+                @foreach (var h in histories)
+                {
+                    <tr>
+                        <td class="small">@h.CreatedAtUtc.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td><span class="badge bg-info text-dark">@h.ChangeType</span></td>
+                        <td class="fw-bold @(h.DaysDelta >= 0 ? "text-success" : "text-danger")">@(h.DaysDelta >= 0 ? "+" : "")@h.DaysDelta.ToString("0.##")</td>
+                        <td>@h.BalanceBefore.ToString("0.##") → @h.BalanceAfter.ToString("0.##")</td>
+                        <td class="small">@h.Reason</td>
+                        <td class="small">@h.ChangedByUsername</td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

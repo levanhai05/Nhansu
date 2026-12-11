@@ -1,4 +1,5 @@
-// Đặt tại: Services/EmployeeService.cs
+using Microsoft.EntityFrameworkCore;
+using QLNhanSu.Data;
 using QLNhanSu.DTOs;
 using QLNhanSu.DTOs.Common;
 using QLNhanSu.Exceptions;
@@ -10,10 +11,12 @@ namespace QLNhanSu.Services
     public class EmployeeService : IEmployeeService
     {
         private readonly IEmployeeRepository _repo;
+        private readonly AppDbContext _db;
 
-        public EmployeeService(IEmployeeRepository repo)
+        public EmployeeService(IEmployeeRepository repo, AppDbContext db)
         {
             _repo = repo;
+            _db = db;
         }
 
         public async Task<PagedResult<EmployeeDto>> GetAllAsync(EmployeeQueryParameters queryParams)
@@ -37,6 +40,7 @@ namespace QLNhanSu.Services
         public async Task<EmployeeDto> CreateAsync(EmployeeCreateDto dto)
         {
             await ValidateReferencesAsync(dto);
+            var staffGroup = await ResolveStaffGroupAsync(dto.StaffGroup, dto.PositionId);
 
             var employee = new Employee
             {
@@ -49,13 +53,13 @@ namespace QLNhanSu.Services
                 HireDate = dto.HireDate,
                 DepartmentId = dto.DepartmentId,
                 PositionId = dto.PositionId,
+                StaffGroup = staffGroup,
                 IsActive = true
             };
 
             await _repo.AddAsync(employee);
             await _repo.SaveChangesAsync();
 
-            // Nạp lại để có tên Khoa/Chức vụ trong DTO trả về
             var created = await _repo.GetByIdAsync(employee.Id);
             return ToDto(created!);
         }
@@ -65,7 +69,10 @@ namespace QLNhanSu.Services
             var employee = await _repo.GetByIdAsync(id)
                 ?? throw new NotFoundException($"Không tìm thấy nhân viên có Id = {id}.");
 
-            await ValidateReferencesAsync(dto); // Trước đây Update thiếu bước này -> lỗi FK 500
+            await ValidateReferencesAsync(dto);
+            var staffGroup = string.IsNullOrWhiteSpace(dto.StaffGroup)
+                ? employee.StaffGroup
+                : dto.StaffGroup.Trim();
 
             employee.FullName = dto.FullName;
             employee.DateOfBirth = dto.DateOfBirth;
@@ -76,11 +83,11 @@ namespace QLNhanSu.Services
             employee.HireDate = dto.HireDate;
             employee.DepartmentId = dto.DepartmentId;
             employee.PositionId = dto.PositionId;
+            employee.StaffGroup = staffGroup;
 
             await _repo.SaveChangesAsync();
         }
 
-        // Nghỉ việc = đặt IsActive = false, KHÔNG xoá hẳn (giữ hợp đồng, đơn nghỉ phép)
         public async Task DeactivateAsync(int id)
         {
             var employee = await _repo.GetByIdAsync(id)
@@ -90,9 +97,28 @@ namespace QLNhanSu.Services
             await _repo.SaveChangesAsync();
         }
 
+        private async Task<string> ResolveStaffGroupAsync(string? requested, int positionId)
+        {
+            if (!string.IsNullOrWhiteSpace(requested))
+                return requested.Trim();
+
+            var posName = await _db.Positions.AsNoTracking()
+                .Where(p => p.Id == positionId)
+                .Select(p => p.Name)
+                .FirstOrDefaultAsync() ?? "";
+
+            if (posName.Contains("Giảng viên", StringComparison.OrdinalIgnoreCase) ||
+                posName.Contains("Trợ giảng", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Lecturer";
+            }
+
+            return "SupportStaff";
+        }
+
         private async Task ValidateReferencesAsync(EmployeeCreateDto dto)
         {
-            var today = DateTime.UtcNow.AddHours(7).Date;
+            var today = VietnamTimeHelper.Today;
             if (dto.DateOfBirth == default || dto.HireDate == default)
                 throw new BadRequestException("Ngày sinh và ngày vào làm là bắt buộc.");
 
@@ -126,7 +152,8 @@ namespace QLNhanSu.Services
             DepartmentId = e.DepartmentId,
             DepartmentName = e.Department?.Name,
             PositionId = e.PositionId,
-            PositionName = e.Position?.Name
+            PositionName = e.Position?.Name,
+            StaffGroup = e.StaffGroup
         };
     }
 }

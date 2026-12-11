@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using NhansuFE.Models;
 using NhansuFE.Services;
 
@@ -37,19 +37,19 @@ public class AttendancesController(ApiClient api) : Controller
         data.Year = y;
         data.Month = m;
 
-        ViewBag.Today = DateTime.UtcNow;
         ViewBag.IsHR = HttpContext.Session.GetString("role") is "Admin" or "HR";
-        ViewBag.CurrentShift = await _api.Get<WorkShiftVm?>("/api/workshifts/my-current");
+        try { ViewBag.TodayStatus = await _api.Get<TodayAttendanceStatusVm>("/api/attendance/today-status"); }
+        catch { ViewBag.TodayStatus = null; }
         return View(data);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CheckIn()
+    public async Task<IActionResult> CheckIn(int? teachingScheduleId, int? makeupScheduleId, string? note)
     {
         try
         {
-            await _api.Post("/api/attendance/check-in", null);
+            await _api.Post("/api/attendance/check-in", new { teachingScheduleId, makeupScheduleId, note });
             TempData["Ok"] = "Chấm công vào thành công.";
         }
         catch (ApiException ex) { TempData["Err"] = ex.Message; }
@@ -58,11 +58,11 @@ public class AttendancesController(ApiClient api) : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CheckOut()
+    public async Task<IActionResult> CheckOut(int? attendanceRecordId)
     {
         try
         {
-            await _api.Post("/api/attendance/check-out", null);
+            await _api.Post("/api/attendance/check-out", new { attendanceRecordId });
             TempData["Ok"] = "Chấm công ra thành công.";
         }
         catch (ApiException ex) { TempData["Err"] = ex.Message; }
@@ -84,6 +84,49 @@ public class AttendancesController(ApiClient api) : Controller
         var data = await _api.Get<AttendanceSummaryVm>($"/api/attendance/monthly?year={y}&month={m}");
         data.Year = y;
         data.Month = m;
+
+        var employees = await _api.Get<Paged<Employee>>("/api/employees?isActive=true&pageSize=50");
+        ViewBag.Employees = employees.Items;
         return View(data);
+    }
+
+    [HttpPost]
+    [Roles("Admin", "HR")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateException(
+        int employeeId, DateTime workDate, DateTime checkInLocal, DateTime? checkOutLocal,
+        int? teachingScheduleId, int? makeupScheduleId, string reason)
+    {
+        try
+        {
+            await _api.Post("/api/attendance/exceptions", new
+            {
+                employeeId, workDate, checkInLocal, checkOutLocal, teachingScheduleId, makeupScheduleId, reason
+            });
+            TempData["Ok"] = "Đã ghi nhận chấm công ngoại lệ.";
+        }
+        catch (ApiException ex) { TempData["Err"] = ex.Message; }
+        return RedirectToAction(nameof(Monthly));
+    }
+
+    [HttpPost]
+    [Roles("Admin", "HR")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateManual(int id, DateTime checkInLocal, DateTime? checkOutLocal, string reason)
+    {
+        try
+        {
+            await _api.Put($"/api/attendance/{id}", new { checkInLocal, checkOutLocal, reason });
+            TempData["Ok"] = "Đã cập nhật dữ liệu chấm công.";
+        }
+        catch (ApiException ex) { TempData["Err"] = ex.Message; }
+        return RedirectToAction(nameof(Monthly));
+    }
+
+    public async Task<IActionResult> Audits(int id)
+    {
+        var logs = await _api.Get<List<AttendanceAuditLogVm>>($"/api/attendance/{id}/audits");
+        ViewBag.AttendanceId = id;
+        return View(logs);
     }
 }

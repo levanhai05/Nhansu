@@ -1,138 +1,88 @@
-﻿@model AttendanceSummaryVm
-
+@model AttendanceSummaryVm
 @{
-    ViewData["Title"] = "Bảng chấm công toàn công ty";
-
+    ViewData["Title"] = "Bảng chấm công & Xử lý ngoại lệ";
     TimeZoneInfo vn;
-    try
-    {
-        vn = TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time");
-    }
-    catch
-    {
-        vn = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
-    }
-
-    DateTime Local(DateTime value) =>
-        TimeZoneInfo.ConvertTimeFromUtc(
-            DateTime.SpecifyKind(value, DateTimeKind.Utc), vn);
+    try { vn = TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time"); }
+    catch { vn = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh"); }
+    DateTime Local(DateTime value) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(value, DateTimeKind.Utc), vn);
+    var employees = ViewBag.Employees as List<Employee> ?? new();
 }
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div>
-        <h3 class="mb-1">Bảng chấm công toàn công ty</h3>
-        <div class="text-muted">Dữ liệu chấm công theo tháng</div>
+        <h3 class="mb-1">Bảng chấm công toàn trường &amp; Ngoại lệ</h3>
+        <div class="text-muted">Dữ liệu chấm công theo tháng, hỗ trợ xử lý ngoại lệ và chỉnh sửa có lịch sử kiểm toán</div>
     </div>
-    <a asp-action="Index" class="btn btn-outline-secondary">
-        <i class="bi bi-arrow-left"></i> Chấm công cá nhân
-    </a>
+    <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Chấm công cá nhân</a>
 </div>
 
 <form method="get" asp-action="Monthly" class="row g-2 mb-4">
     <div class="col-auto">
         <select name="month" class="form-select">
-            @for (int i = 1; i <= 12; i++)
-            {
-                <option value="@i" selected="@(Model.Month == i)">
-                    Tháng @i
-                </option>
-            }
+            @for (int i = 1; i <= 12; i++) { <option value="@i" selected="@(Model.Month == i)">Tháng @i</option> }
         </select>
     </div>
-    <div class="col-auto">
-        <input type="number" name="year" class="form-control"
-               value="@Model.Year" min="2000" max="2100" />
-    </div>
-    <div class="col-auto">
-        <button class="btn btn-primary">Lọc bảng công</button>
+    <div class="col-auto"><input type="number" name="year" class="form-control" value="@Model.Year" min="2000" max="2100" /></div>
+    <div class="col-auto"><button class="btn btn-primary">Lọc bảng công</button></div>
+    <div class="col-auto ms-auto">
+        <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#exceptionModal">
+            <i class="bi bi-plus-circle"></i> Ghi nhận ngoại lệ chấm công
+        </button>
     </div>
 </form>
 
 <div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Tổng lượt chấm công</div>
-            <h3>@Model.TotalWorkDays</h3>
-        </div></div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Đã hoàn thành</div>
-            <h3 class="text-success">@Model.CompletedDays</h3>
-        </div></div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Ngày đi muộn</div>
-            <h3 class="text-warning">@Model.LateDays</h3>
-            <small>@Model.TotalLateMinutes phút</small>
-        </div></div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Ngày về sớm</div>
-            <h3 class="text-danger">@Model.EarlyLeaveDays</h3>
-            <small>@Model.TotalEarlyLeaveMinutes phút</small>
-        </div></div>
-    </div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Tổng lượt chấm công</div><h3>@Model.TotalWorkDays</h3></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Đã hoàn thành</div><h3 class="text-success">@Model.CompletedDays</h3></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Đi muộn</div><h3 class="text-warning">@Model.LateDays</h3><small>@Model.TotalLateMinutes phút</small></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Về sớm</div><h3 class="text-danger">@Model.EarlyLeaveDays</h3><small>@Model.TotalEarlyLeaveMinutes phút</small></div></div></div>
 </div>
 
 <div class="card shadow-sm">
     <div class="card-body">
         <h5 class="mb-3">Chi tiết chấm công tháng @Model.Month/@Model.Year</h5>
-
         <div class="table-responsive">
             <table class="table table-hover align-middle">
                 <thead>
                     <tr>
                         <th>Nhân viên</th>
-                        <th>Mã NV</th>
+                        <th>Nhóm</th>
                         <th>Ngày</th>
+                        <th>Ca / Lịch dạy</th>
                         <th>Giờ vào</th>
                         <th>Giờ ra</th>
-                        <th>Đi muộn</th>
-                        <th>Về sớm</th>
-                        <th>Thời gian làm</th>
-                        <th>Trạng thái</th>
+                        <th>Muộn / Sớm</th>
+                        <th>Làm việc</th>
+                        <th>Xác thực</th>
+                        <th>Thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
                 @if (Model.Records.Count == 0)
                 {
-                    <tr><td colspan="9" class="text-center text-muted py-4">
-                        Không có dữ liệu trong tháng này.
-                    </td></tr>
+                    <tr><td colspan="10" class="text-center text-muted py-4">Không có dữ liệu trong tháng này.</td></tr>
                 }
                 else
                 {
-                    @foreach (var r in Model.Records.OrderBy(x => x.EmployeeName).ThenByDescending(x => x.WorkDate))
+                    @foreach (var r in Model.Records.OrderByDescending(x => x.WorkDate).ThenBy(x => x.EmployeeName))
                     {
+                        var cin = Local(r.CheckInUtc).ToString("yyyy-MM-ddTHH:mm");
+                        var cout = r.CheckOutUtc.HasValue ? Local(r.CheckOutUtc.Value).ToString("yyyy-MM-ddTHH:mm") : "";
                         <tr>
-                            <td>@r.EmployeeName</td>
-                            <td>#@r.EmployeeId</td>
+                            <td>@r.EmployeeName <span class="text-muted small">#@r.EmployeeId</span></td>
+                            <td><span class="badge bg-@(r.StaffGroup == "Lecturer" ? "primary" : "secondary")">@(r.StaffGroup == "Lecturer" ? "Giảng viên" : "NV hỗ trợ")</span></td>
                             <td>@r.WorkDate.ToString("dd/MM/yyyy")</td>
+                            <td class="small">@(r.ShiftName ?? "—") @if (r.IsException) { <span class="badge bg-warning text-dark">Ngoại lệ</span> }</td>
                             <td>@Local(r.CheckInUtc).ToString("HH:mm:ss")</td>
-                            <td>
-                                @(r.CheckOutUtc == null
-                                    ? "Chưa chấm"
-                                    : Local(r.CheckOutUtc.Value).ToString("HH:mm:ss"))
-                            </td>
-                            <td>
-                                @(r.LateMinutes > 0 ? $"{r.LateMinutes} phút" : "—")
-                            </td>
-                            <td>
-                                @(r.EarlyLeaveMinutes > 0 ? $"{r.EarlyLeaveMinutes} phút" : "—")
-                            </td>
-                            <td>@(r.WorkedMinutes / 60) giờ @(r.WorkedMinutes % 60) phút</td>
-                            <td>
-                                @if (r.CheckOutUtc == null)
-                                {
-                                    <span class="badge bg-warning text-dark">Thiếu giờ ra</span>
-                                }
-                                else
-                                {
-                                    <span class="badge bg-success">Hoàn thành</span>
-                                }
+                            <td>@(r.CheckOutUtc == null ? "Chưa chấm" : Local(r.CheckOutUtc.Value).ToString("HH:mm:ss"))</td>
+                            <td class="small">@r.LateMinutes p / @r.EarlyLeaveMinutes p</td>
+                            <td>@(r.WorkedMinutes / 60)h @(r.WorkedMinutes % 60)p</td>
+                            <td class="small">@(r.VerificationSource ?? "—")</td>
+                            <td class="text-nowrap">
+                                <button type="button" class="btn btn-sm btn-outline-warning" onclick="openEditModal(@r.Id, '@cin', '@cout')" title="Chỉnh sửa giờ công">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <a class="btn btn-sm btn-outline-secondary" href="/Attendances/Audits/@r.Id" title="Lịch sử chỉnh sửa"><i class="bi bi-clock-history"></i></a>
                             </td>
                         </tr>
                     }
@@ -142,3 +92,54 @@
         </div>
     </div>
 </div>
+
+<!-- Modal tạo ngoại lệ -->
+<div class="modal fade" id="exceptionModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <form asp-action="CreateException" method="post">
+            @Html.AntiForgeryToken()
+            <div class="modal-header"><h5 class="modal-title">Ghi nhận chấm công ngoại lệ</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-3">
+                <div class="col-12">
+                    <label class="form-label">Nhân viên</label>
+                    <select name="employeeId" class="form-select" required>
+                        @foreach (var e in employees) { <option value="@e.Id">@e.FullName (#@e.Id)</option> }
+                    </select>
+                </div>
+                <div class="col-12"><label class="form-label">Ngày làm việc</label><input type="date" name="workDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" required /></div>
+                <div class="col-md-6"><label class="form-label">Giờ vào</label><input type="datetime-local" name="checkInLocal" class="form-control" required /></div>
+                <div class="col-md-6"><label class="form-label">Giờ ra</label><input type="datetime-local" name="checkOutLocal" class="form-control" /></div>
+                <div class="col-md-6"><label class="form-label">ID Lịch dạy gốc (nếu có)</label><input type="number" name="teachingScheduleId" class="form-control" /></div>
+                <div class="col-md-6"><label class="form-label">ID Lịch dạy bù (nếu có)</label><input type="number" name="makeupScheduleId" class="form-control" /></div>
+                <div class="col-12"><label class="form-label">Lý do ngoại lệ <span class="text-danger">*</span></label><textarea name="reason" class="form-control" rows="2" required></textarea></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-primary">Lưu ngoại lệ</button></div>
+        </form>
+    </div></div>
+</div>
+
+<!-- Modal chỉnh sửa công -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <form asp-action="UpdateManual" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" id="editAttId" />
+            <div class="modal-header"><h5 class="modal-title">Chỉnh sửa bản ghi chấm công</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-3">
+                <div class="col-md-6"><label class="form-label">Giờ vào</label><input type="datetime-local" name="checkInLocal" id="editCin" class="form-control" required /></div>
+                <div class="col-md-6"><label class="form-label">Giờ ra</label><input type="datetime-local" name="checkOutLocal" id="editCout" class="form-control" /></div>
+                <div class="col-12"><label class="form-label">Lý do chỉnh sửa <span class="text-danger">*</span></label><textarea name="reason" class="form-control" rows="2" required></textarea></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-warning">Cập nhật</button></div>
+        </form>
+    </div></div>
+</div>
+
+<script>
+function openEditModal(id, cin, cout) {
+    document.getElementById('editAttId').value = id;
+    document.getElementById('editCin').value = cin;
+    document.getElementById('editCout').value = cout;
+    new bootstrap.Modal(document.getElementById('editModal')).show();
+}
+</script>

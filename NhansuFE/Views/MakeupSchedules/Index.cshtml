@@ -1,0 +1,141 @@
+@model Paged<MakeupScheduleVm>
+@{
+    ViewData["Title"] = "Quản lý lịch dạy bù";
+    bool isHr = ViewBag.IsHR == true;
+    string curStatus = ViewBag.Status ?? "";
+    int totalPages = Math.Max(1, (int)Math.Ceiling(Model.TotalCount / (double)(Model.PageSize > 0 ? Model.PageSize : 12)));
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-0">Quản lý lịch dạy bù <span class="badge bg-secondary">@Model.TotalCount</span></h3>
+        <div class="text-muted small">Quản lý tách biệt và liên kết trực tiếp với lịch dạy gốc; chỉ lịch đã duyệt mới tính chấm công</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/TeachingSchedules" class="btn btn-outline-secondary">Lịch giảng dạy gốc</a>
+        <a href="/MakeupSchedules/Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Tạo lịch dạy bù</a>
+    </div>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <input name="searchTerm" value="@ViewBag.SearchTerm" class="form-control" placeholder="Tìm giảng viên, môn, lớp, phòng..." />
+    </div>
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">— Tất cả trạng thái —</option>
+            <option value="Pending" selected="@(curStatus == "Pending")">Chờ duyệt</option>
+            <option value="Approved" selected="@(curStatus == "Approved")">Đã duyệt</option>
+            <option value="Rejected" selected="@(curStatus == "Rejected")">Từ chối</option>
+            <option value="Cancelled" selected="@(curStatus == "Cancelled")">Đã hủy</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-primary"><i class="bi bi-search"></i> Lọc</button>
+        <a href="/MakeupSchedules" class="btn btn-link">Xóa lọc</a>
+    </div>
+</form>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered mb-0">
+            <thead class="table-primary">
+                <tr>
+                    <th>Giảng viên</th>
+                    <th>Môn / Lớp</th>
+                    <th>Lịch gốc thay thế</th>
+                    <th>Lịch dạy bù</th>
+                    <th>Lý do</th>
+                    <th>Trạng thái</th>
+                    <th style="width:1%">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (Model.Items.Count == 0)
+            {
+                <tr><td colspan="7" class="text-center text-muted py-4">Chưa có lịch dạy bù nào.</td></tr>
+            }
+            else
+            {
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td>@item.LecturerName</td>
+                        <td>
+                            <strong>@item.SubjectName</strong>
+                            <div class="small text-muted">Lớp: @item.ClassName</div>
+                        </td>
+                        <td class="small">
+                            #@item.OriginalScheduleId · @item.OriginalDate.ToString("dd/MM/yyyy")<br />
+                            Tiết @item.OriginalStartPeriod-@item.OriginalEndPeriod · Phòng @item.OriginalRoomName
+                        </td>
+                        <td class="small">
+                            <strong>@item.MakeupDate.ToString("dd/MM/yyyy")</strong><br />
+                            Tiết @item.StartPeriod-@item.EndPeriod · Phòng @item.RoomName
+                        </td>
+                        <td class="small">
+                            @item.Reason
+                            @if (!string.IsNullOrEmpty(item.RejectionReason))
+                            {
+                                <div class="text-danger mt-1"><strong>Lý do từ chối:</strong> @item.RejectionReason</div>
+                            }
+                        </td>
+                        <td>
+                            @if (item.Status == "Approved") { <span class="badge bg-success">Đã duyệt</span> }
+                            else if (item.Status == "Pending") { <span class="badge bg-warning text-dark">Chờ duyệt</span> }
+                            else if (item.Status == "Rejected") { <span class="badge bg-danger">Từ chối</span> }
+                            else { <span class="badge bg-secondary">Đã hủy</span> }
+                        </td>
+                        <td class="text-nowrap">
+                            <a href="/MakeupSchedules/Details/@item.Id" class="btn btn-sm btn-outline-secondary" title="Lịch sử"><i class="bi bi-clock-history"></i></a>
+                            @if (item.Status == "Pending")
+                            {
+                                <a href="/MakeupSchedules/Edit/@item.Id" class="btn btn-sm btn-warning" title="Sửa"><i class="bi bi-pencil"></i></a>
+                                @if (isHr)
+                                {
+                                    <form method="post" asp-action="Decide" asp-route-id="@item.Id" class="d-inline" onsubmit="return confirm('Xác nhận DUYỆT lịch dạy bù này?')">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="status" value="Approved" />
+                                        <button class="btn btn-sm btn-success">Duyệt</button>
+                                    </form>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="rejectMakeup(@item.Id)">Từ chối</button>
+                                }
+                                <form method="post" asp-action="Cancel" asp-route-id="@item.Id" class="d-inline" onsubmit="return confirm('Hủy lịch dạy bù này?')">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn btn-sm btn-outline-secondary">Hủy</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<form id="rejectMakeupForm" method="post" asp-action="Decide" style="display:none">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" id="rejectMakeupId" />
+    <input type="hidden" name="status" value="Rejected" />
+    <input type="hidden" name="rejectionReason" id="rejectMakeupReason" />
+</form>
+
+<script>
+function rejectMakeup(id) {
+    const reason = prompt('Nhập lý do từ chối lịch dạy bù:');
+    if (!reason || !reason.trim()) return;
+    document.getElementById('rejectMakeupId').value = id;
+    document.getElementById('rejectMakeupReason').value = reason.trim();
+    document.getElementById('rejectMakeupForm').submit();
+}
+</script>
+
+<nav class="mt-3">
+    <ul class="pagination">
+        @for (int i = 1; i <= totalPages; i++)
+        {
+            <li class="page-item @(i == Model.PageNumber ? "active" : "")"><a class="page-link" href="/MakeupSchedules?page=@i&status=@curStatus">@i</a></li>
+        }
+    </ul>
+</nav>

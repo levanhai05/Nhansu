@@ -43,6 +43,9 @@ namespace QLNhanSu.DTOs
 
         /// <summary>Tên Chức vụ.</summary>
         public string? PositionName { get; set; }
+
+        /// <summary>Nhóm nhân sự: Lecturer (Giảng viên) hoặc SupportStaff (Nhân viên hỗ trợ).</summary>
+        public string StaffGroup { get; set; } = "SupportStaff";
     }
 
     /// <summary>Dữ liệu đầu vào để tạo mới hoặc cập nhật một nhân viên.</summary>
@@ -89,5 +92,9 @@ namespace QLNhanSu.DTOs
         /// <summary>Id Chức vụ. Bắt buộc, phải tồn tại trong hệ thống.</summary>
         [Required]
         public int PositionId { get; set; }
+
+        /// <summary>Nhóm nhân sự (Lecturer hoặc SupportStaff). Nếu bỏ trống hệ thống tự suy ra theo Chức vụ.</summary>
+        [RegularExpression("^(Lecturer|SupportStaff)$", ErrorMessage = "StaffGroup chỉ nhận giá trị Lecturer hoặc SupportStaff.")]
+        public string? StaffGroup { get; set; }
     }
 }
