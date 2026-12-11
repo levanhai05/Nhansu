@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace QLNhanSu.Models
@@ -49,7 +49,36 @@ namespace QLNhanSu.Models
         public TimeSpan? ShiftBreakEndTime { get; set; }
 
         public int? ShiftGraceMinutes { get; set; }
+
+        /// <summary>Loại chấm công: Daily (Nhân viên hỗ trợ), Teaching (Lịch dạy gốc), MakeupTeaching (Lịch dạy bù), Exception (Ngoại lệ).</summary>
+        [Required]
+        [MaxLength(30)]
+        public string AttendanceType { get; set; } = "Daily";
+
+        public int? TeachingScheduleId { get; set; }
+        public TeachingSchedule? TeachingSchedule { get; set; }
+
+        public int? MakeupScheduleId { get; set; }
+        public MakeupSchedule? MakeupSchedule { get; set; }
+
+        public int? NetworkConfigId { get; set; }
+        public SchoolNetworkConfig? NetworkConfig { get; set; }
+
+        /// <summary>Nguồn xác thực mạng: CampusGatewayToken, RadiusSession, CampusSubnet, ManualHR, DevLocalhost.</summary>
+        [MaxLength(50)]
+        public string? VerificationSource { get; set; }
+
+        [MaxLength(300)]
+        public string? VerificationDetail { get; set; }
+
+        public bool IsException { get; set; } = false;
+
+        public DateTime? UpdatedAtUtc { get; set; }
+        public int? UpdatedByUserId { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        public ICollection<AttendanceAuditLog> AuditLogs { get; set; } = new List<AttendanceAuditLog>();
     }
 }
 
