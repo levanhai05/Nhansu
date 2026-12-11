@@ -41,6 +41,9 @@ namespace QLNhanSu.Repositories
             if (q.IsActive.HasValue)
                 query = query.Where(e => e.IsActive == q.IsActive.Value);
 
+            if (!string.IsNullOrWhiteSpace(q.StaffGroup))
+                query = query.Where(e => e.StaffGroup == q.StaffGroup.Trim());
+
             // 3. SORT (thêm Id để thứ tự ổn định khi phân trang)
             query = q.SortBy?.ToLower() switch
             {
